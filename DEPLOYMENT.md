@@ -1,64 +1,69 @@
 # Deployment Guide
 
-## GitHub Pages
+## Deployment
 
-1. Create a new repository on GitHub
-2. Push this code to the repository:
-   ```bash
-   git init
-   git add .
-   git commit -m "Initial commit: Bitcoin Block Explorer"
-   git branch -M main
-   git remote add origin https://github.com/YOUR_USERNAME/YOUR_REPO.git
-   git push -u origin main
-   ```
-3. Go to Settings → Pages
-4. Set source to "main" branch, root folder
-5. Your site will be live at: `https://YOUR_USERNAME.github.io/YOUR_REPO/`
-
-## Netlify
-
-1. Sign up at [netlify.com](https://netlify.com)
-2. Click "Add new site" → "Deploy manually"
-3. Drag and drop these files:
-   - index.html
-   - styles.css
-   - app.js
-   - favicon.svg
-   - README.md
-4. Your site will be live instantly with a custom URL
-
-## Vercel
-
-1. Sign up at [vercel.com](https://vercel.com)
-2. Install Vercel CLI: `npm i -g vercel`
-3. Run in this directory:
-   ```bash
-   vercel
-   ```
-4. Follow the prompts
-5. Your site will be deployed and live
-
-## Local Development
-
-Just run any local server:
+### Local Development
 
 ```bash
-# Python 3
-python3 -m http.server 8000
-
-# Node.js (if you have npx)
-npx http-server -p 8000
-
-# PHP
-php -S localhost:8000
+npm install
+npm start
 ```
 
-Then visit `http://localhost:8000`
+### Production Deployment
+
+#### Heroku
+
+1. Create a Heroku app:
+   ```bash
+   heroku create your-app-name
+   ```
+
+2. Deploy:
+   ```bash
+   git push heroku main
+   ```
+
+3. The `PORT` environment variable is automatically set by Heroku
+
+#### Railway.app
+
+1. Connect your GitHub repository
+2. Railway will automatically detect the Node.js app
+3. Deploy with one click
+
+#### DigitalOcean App Platform
+
+1. Create a new app from your repository
+2. Set build command: `npm install`
+3. Set run command: `npm start`
+4. Deploy
+
+#### VPS (Ubuntu/Debian)
+
+```bash
+# Install Node.js
+curl -fsSL https://deb.nodesource.com/setup_18.x | sudo -E bash -
+sudo apt-get install -y nodejs
+
+# Clone and setup
+git clone your-repo
+cd bitcoin-block-explorer
+npm install
+
+# Run with PM2 for production
+npm install -g pm2
+pm2 start server.js --name bitcoin-explorer
+pm2 save
+pm2 startup
+```
+
+## Environment Variables
+
+- `PORT` - Server port (default: 3000)
 
 ## CORS Considerations
 
-The app uses the Blockstream.info API which allows CORS. The API is free and has generous rate limits, making it perfect for this use case.
+The backend uses CORS middleware to allow requests from any origin. In production, you may want to restrict this to your frontend domain.
 
 ## Performance Tips
 

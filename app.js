@@ -1,6 +1,6 @@
 // Bitcoin Block Explorer App
 // Fetches and displays the biggest transaction from every Bitcoin block
-// Using Blockstream.info API
+// Using Blockstream.info API via backend proxy
 
 class BlockExplorer {
     constructor() {
@@ -12,6 +12,7 @@ class BlockExplorer {
         this.isLoading = false;
         this.batchSize = 10;
         this.observer = null;
+        this.apiBase = window.location.origin; // Use same origin for API
         
         this.init();
         this.setupSearch();
@@ -34,9 +35,12 @@ class BlockExplorer {
     }
     
     async getLatestBlockHeight() {
-        const response = await fetch('https://blockstream.info/api/blocks/tip/height');
-        const height = await response.text();
-        return parseInt(height);
+        const response = await fetch(`${this.apiBase}/api/latest-height`);
+        const data = await response.json();
+        if (data.cached) {
+            console.log('Using cached latest block height');
+        }
+        return data.height;
     }
     
     async getBlockData(height) {
@@ -46,59 +50,32 @@ class BlockExplorer {
         }
         
         try {
-            // Step 1: Get block hash from height
-            const hashResponse = await fetch(`https://blockstream.info/api/block-height/${height}`);
-            const blockHash = await hashResponse.text();
+            const response = await fetch(`${this.apiBase}/api/block/${height}`);
             
-            // Step 2: Get block details
-            const blockResponse = await fetch(`https://blockstream.info/api/block/${blockHash}`);
-            const block = await blockResponse.json();
+            if (!response.ok) {
+                if (response.status === 429) {
+                    throw new Error('Rate limited - please wait a moment');
+                }
+                throw new Error(`HTTP ${response.status}`);
+            }
             
-            // Step 3: Get transactions (first 25 - Blockstream API limitation)
-            const txsResponse = await fetch(`https://blockstream.info/api/block/${blockHash}/txs`);
-            const transactions = await txsResponse.json();
+            const blockData = await response.json();
             
-            // Find biggest transaction
-            const biggestTx = this.findBiggestTransaction(transactions);
+            if (blockData.cached) {
+                console.log(`Using cached data for block ${height}`);
+            }
             
-            const blockData = {
-                height: block.height,
-                hash: block.id,
-                time: block.timestamp,
-                txCount: block.tx_count,
-                biggestTx: biggestTx
-            };
+            // Remove the 'cached' flag before storing
+            const { cached, ...dataToCache } = blockData;
             
             // Cache the result
-            this.cache.set(height, blockData);
+            this.cache.set(height, dataToCache);
             
-            return blockData;
+            return dataToCache;
         } catch (error) {
             console.error(`Error fetching block ${height}:`, error);
             throw error;
         }
-    }
-    
-    findBiggestTransaction(transactions) {
-        let biggest = null;
-        let maxValue = 0;
-        
-        for (const tx of transactions) {
-            // Calculate total output value
-            const totalOutput = tx.vout.reduce((sum, output) => sum + output.value, 0);
-            
-            if (totalOutput > maxValue) {
-                maxValue = totalOutput;
-                biggest = {
-                    hash: tx.txid,
-                    value: totalOutput,
-                    inputs: tx.vin.length,
-                    outputs: tx.vout.length
-                };
-            }
-        }
-        
-        return biggest;
     }
     
     async loadBlocks() {

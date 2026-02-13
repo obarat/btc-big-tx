@@ -1,5 +1,53 @@
 # Changelog
 
+## v1.2.0 - Backend with Caching (2026-02-13)
+
+### Added
+- **Node.js/Express backend server**
+  - In-memory caching (10 minute duration)
+  - Rate limiting (500ms delay between API calls)
+  - Shared cache across all users
+  - Prevents 429 errors
+
+### Changed
+- **Switched from Blockstream.info to Mempool.space API**
+  - Blockstream was rate limiting too aggressively
+  - Mempool.space has more generous limits
+  - Same data structure, seamless migration
+
+- **Frontend now uses backend API instead of direct calls**
+  - All API calls go through `/api/*` endpoints
+  - Backend handles caching and rate limiting
+  - Faster for subsequent users (cache hits)
+
+### Technical Changes
+
+#### New Backend Files
+- `server.js` - Express server with caching
+- `package.json` - Node.js dependencies
+- `.gitignore` - Git ignore file
+
+#### API Endpoints
+- `GET /api/latest-height` - Latest block height
+- `GET /api/block/:height` - Block data with biggest tx
+- `POST /api/blocks/batch` - Batch requests (cached only)
+- `GET /api/cache-stats` - Cache statistics
+
+#### Architecture
+```
+Before:  Browser → Blockstream API (rate limited ❌)
+After:   Browser → Express Server (cached) → Mempool.space API ✅
+```
+
+### Benefits
+✅ No more 429 errors  
+✅ Faster for all users (shared cache)  
+✅ Better rate limit handling  
+✅ Scalable architecture  
+✅ Can add more features easily  
+
+---
+
 ## v1.1.0 - Blockstream API Migration (2026-02-13)
 
 ### Changed
