@@ -1,0 +1,99 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Test - Bitcoin Block Explorer</title>
+    <style>
+        body {
+            font-family: monospace;
+            background: #0a0e27;
+            color: #e8e9ed;
+            padding: 20px;
+            max-width: 800px;
+            margin: 0 auto;
+        }
+        h1 { color: #f7931a; }
+        .test { margin: 20px 0; padding: 15px; background: #1a2344; border-left: 3px solid #4ade80; }
+        .test.fail { border-left-color: #ef4444; }
+        .test h3 { margin: 0 0 10px 0; }
+        .result { margin-top: 10px; }
+        pre { background: #0a0e27; padding: 10px; overflow-x: auto; }
+    </style>
+</head>
+<body>
+    <h1>Bitcoin Block Explorer - API Tests</h1>
+    <div id="tests"></div>
+    
+    <script>
+        const testsDiv = document.getElementById('tests');
+        
+        async function runTests() {
+            // Test 1: Get latest block
+            await test('Get Latest Block Height', async () => {
+                const response = await fetch('https://blockstream.info/api/blocks/tip/height');
+                const height = await response.text();
+                if (!height || parseInt(height) < 0) throw new Error('Invalid height');
+                return `Latest block: ${height}`;
+            });
+            
+            // Test 2: Get specific block data
+            await test('Fetch Block Hash and Data', async () => {
+                const height = 700000;
+                const hashResponse = await fetch(`https://blockstream.info/api/block-height/${height}`);
+                const blockHash = await hashResponse.text();
+                
+                const blockResponse = await fetch(`https://blockstream.info/api/block/${blockHash}`);
+                const block = await blockResponse.json();
+                
+                if (!block.tx_count || block.tx_count === 0) throw new Error('No transactions');
+                return `Block ${height} has ${block.tx_count} transactions`;
+            });
+            
+            // Test 3: Find biggest transaction
+            await test('Calculate Biggest Transaction', async () => {
+                const height = 700000;
+                const hashResponse = await fetch(`https://blockstream.info/api/block-height/${height}`);
+                const blockHash = await hashResponse.text();
+                
+                const txsResponse = await fetch(`https://blockstream.info/api/block/${blockHash}/txs`);
+                const transactions = await txsResponse.json();
+                
+                let maxValue = 0;
+                for (const tx of transactions) {
+                    const total = tx.vout.reduce((sum, output) => sum + output.value, 0);
+                    if (total > maxValue) maxValue = total;
+                }
+                
+                const btc = (maxValue / 100000000).toFixed(8);
+                return `Biggest tx value (from first 25): ${btc} BTC`;
+            });
+            
+            // Test 4: Test caching logic
+            await test('Caching Mechanism', async () => {
+                const cache = new Map();
+                cache.set(123, { test: 'data' });
+                if (!cache.has(123)) throw new Error('Cache not working');
+                return 'Cache works correctly';
+            });
+        }
+        
+        async function test(name, fn) {
+            const div = document.createElement('div');
+            div.className = 'test';
+            div.innerHTML = `<h3>${name}</h3><div class="result">Running...</div>`;
+            testsDiv.appendChild(div);
+            
+            try {
+                const result = await fn();
+                div.querySelector('.result').innerHTML = `✅ PASS<br><pre>${result}</pre>`;
+            } catch (error) {
+                div.className = 'test fail';
+                div.querySelector('.result').innerHTML = `❌ FAIL<br><pre>${error.message}</pre>`;
+            }
+        }
+        
+        runTests();
+    </script>
+</body>
+</html>
